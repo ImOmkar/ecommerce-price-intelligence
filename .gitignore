@@ -1,0 +1,31 @@
+﻿# Environment variables and secrets
+**/.env
+**/.env.*
+!**/.env.example
+
+# Python virtual environments
+**/venv/
+**/.venv/
+**/env/
+
+# Python cache and test artifacts
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+**/.coverage
+**/htmlcov/
+**/coverage.xml
+
+# Node dependencies and build output
+**/node_modules/
+**/dist/
+
+# Logs
+*.log
+
+# IDE and editor settings
+.vscode/
+
+# Operating system files
+.DS_Store
+Thumbs.db
