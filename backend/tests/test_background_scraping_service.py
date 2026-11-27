@@ -50,6 +50,7 @@ def test_background_refresh_processes_multiple_queries(monkeypatch):
     assert summary["successful_queries"] == 2
     assert summary["failed_queries"] == 0
     assert summary["total_products_found"] == 5
+    assert summary["partial_queries"] == 0
 
     assert len(summary["runs"]) == 2
 
@@ -84,7 +85,7 @@ def test_background_refresh_continues_after_query_failure(monkeypatch):
     assert summary["successful_queries"] == 1
     assert summary["failed_queries"] == 1
     assert summary["total_products_found"] == 2
-
+    assert summary["partial_queries"] == 0
     assert summary["runs"][0]["status"] == "failed"
     assert summary["runs"][1]["status"] == "completed"
 
@@ -104,3 +105,105 @@ def test_background_refresh_handles_empty_queries():
     assert summary["failed_queries"] == 0
     assert summary["total_products_found"] == 0
     assert summary["runs"] == []
+    assert summary["partial_queries"] == 0
+    
+    
+    
+def test_background_refresh_reports_partial_retailer_failure(monkeypatch):
+    search_service = MagicMock()
+
+    search_service.search_products.return_value = {
+        "total_results": 2,
+        "retailer_errors": [
+            {"retailer": "Poorvika", "error": "Retailer search failed"}
+        ],
+        "persistence": [
+            {
+                "retailer": "Vijay Sales",
+                "status": "completed",
+                "products_found": 2,
+            }
+        ],
+    }
+
+    monkeypatch.setattr(
+        "app.services.background_scraping_service.SearchService",
+        lambda **kwargs: search_service,
+    )
+
+    service = BackgroundScrapingService(
+        scraper_registry={},
+        search_queries=["Vivo T5x"],
+    )
+
+    summary = service.run_refresh()
+
+    assert summary["successful_queries"] == 0
+    assert summary["partial_queries"] == 1
+    assert summary["failed_queries"] == 0
+    assert summary["runs"][0]["status"] == "partial"
+
+
+def test_background_refresh_reports_total_retailer_failure(monkeypatch):
+    search_service = MagicMock()
+
+    search_service.search_products.return_value = {
+        "total_results": 0,
+        "retailer_errors": [
+            {"retailer": "Poorvika", "error": "Search failed"},
+            {"retailer": "Vijay Sales", "error": "Search failed"},
+        ],
+        "persistence": [],
+    }
+
+    monkeypatch.setattr(
+        "app.services.background_scraping_service.SearchService",
+        lambda **kwargs: search_service,
+    )
+
+    service = BackgroundScrapingService(
+        scraper_registry={},
+        search_queries=["Vivo T5x"],
+    )
+
+    summary = service.run_refresh()
+
+    assert summary["successful_queries"] == 0
+    assert summary["partial_queries"] == 0
+    assert summary["failed_queries"] == 1
+    assert summary["runs"][0]["status"] == "failed"
+
+
+def test_background_refresh_reports_partial_persistence(monkeypatch):
+    search_service = MagicMock()
+
+    search_service.search_products.return_value = {
+        "total_results": 2,
+        "retailer_errors": [
+            {"retailer": "Poorvika", "error": "Some products could not be persisted"}
+        ],
+        "persistence": [
+            {
+                "retailer": "Poorvika",
+                "status": "partial",
+                "products_found": 2,
+            }
+        ],
+    }
+
+    monkeypatch.setattr(
+        "app.services.background_scraping_service.SearchService",
+        lambda **kwargs: search_service,
+    )
+
+    service = BackgroundScrapingService(
+        scraper_registry={},
+        search_queries=["Vivo T5x"],
+    )
+
+    summary = service.run_refresh()
+
+    assert summary["successful_queries"] == 0
+    assert summary["partial_queries"] == 1
+    assert summary["failed_queries"] == 0
+    assert summary["runs"][0]["status"] == "partial"

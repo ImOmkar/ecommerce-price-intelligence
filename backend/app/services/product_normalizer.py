@@ -1,7 +1,6 @@
 
 import re
 import unicodedata
-import re
 from difflib import SequenceMatcher
 
 class ProductNormalizer:
@@ -86,76 +85,76 @@ class ProductNormalizer:
 
         return True
     
-    @staticmethod
-    def _extract_model_tokens(value, brand=None):
-        if not value:
-            return set()
+    # @staticmethod
+    # def _extract_model_tokens(value, brand=None):
+    #     if not value:
+    #         return set()
 
-        value = ProductNormalizer.normalize_text(value)
+    #     value = ProductNormalizer.normalize_text(value)
 
-        if brand:
-            normalized_brand = ProductNormalizer.normalize_text(brand)
-            value = re.sub(
-                rf"\b{re.escape(normalized_brand)}\b",
-                " ",
-                value
-            )
+    #     if brand:
+    #         normalized_brand = ProductNormalizer.normalize_text(brand)
+    #         value = re.sub(
+    #             rf"\b{re.escape(normalized_brand)}\b",
+    #             " ",
+    #             value
+    #         )
 
-        # Remove storage, RAM and network specifications.
-        value = re.sub(r"\b\d+\s*gb\b", " ", value)
-        value = re.sub(r"\b\d+\s*tb\b", " ", value)
-        value = re.sub(r"\b\d+\s*ram\b", " ", value)
-        value = re.sub(r"\b\d+\s*g\b", " ", value)
+    #     # Remove storage, RAM and network specifications.
+    #     value = re.sub(r"\b\d+\s*gb\b", " ", value)
+    #     value = re.sub(r"\b\d+\s*tb\b", " ", value)
+    #     value = re.sub(r"\b\d+\s*ram\b", " ", value)
+    #     value = re.sub(r"\b\d+\s*g\b", " ", value)
 
-        # Remove common retailer-specific descriptive terms.
-        ignored_words = {
-            "smartphone",
-            "mobile",
-            "phone",
-            "device",
-            "handset",
-            "with",
-            "and",
-            "the",
-            "new",
-            "official",
-            "ram",
-            "storage",
-            "gb",
-            "tb",
-        }
+    #     # Remove common retailer-specific descriptive terms.
+    #     ignored_words = {
+    #         "smartphone",
+    #         "mobile",
+    #         "phone",
+    #         "device",
+    #         "handset",
+    #         "with",
+    #         "and",
+    #         "the",
+    #         "new",
+    #         "official",
+    #         "ram",
+    #         "storage",
+    #         "gb",
+    #         "tb",
+    #     }
 
-        tokens = set(value.split())
+    #     tokens = set(value.split())
 
-        return tokens - ignored_words
+    #     return tokens - ignored_words
 
-    @staticmethod
-    def are_same_model(first, second, brand=None):
-        first_tokens = ProductNormalizer._extract_model_tokens(
-            first, brand
-        )
-        second_tokens = ProductNormalizer._extract_model_tokens(
-            second, brand
-        )
+    # @staticmethod
+    # def are_same_model(first, second, brand=None):
+    #     first_tokens = ProductNormalizer._extract_model_tokens(
+    #         first, brand
+    #     )
+    #     second_tokens = ProductNormalizer._extract_model_tokens(
+    #         second, brand
+    #     )
 
-        if not first_tokens or not second_tokens:
-            return False
+    #     if not first_tokens or not second_tokens:
+    #         return False
 
-        # Exact token match after removing variant and descriptive details.
-        if first_tokens == second_tokens:
-            return True
+    #     # Exact token match after removing variant and descriptive details.
+    #     if first_tokens == second_tokens:
+    #         return True
 
-        # Similarity check for minor naming differences.
-        first_normalized = " ".join(sorted(first_tokens))
-        second_normalized = " ".join(sorted(second_tokens))
+    #     # Similarity check for minor naming differences.
+    #     first_normalized = " ".join(sorted(first_tokens))
+    #     second_normalized = " ".join(sorted(second_tokens))
 
-        similarity = SequenceMatcher(
-            None,
-            first_normalized,
-            second_normalized
-        ).ratio()
+    #     similarity = SequenceMatcher(
+    #         None,
+    #         first_normalized,
+    #         second_normalized
+    #     ).ratio()
 
-        return similarity >= 0.85
+    #     return similarity >= 0.85
 
     @staticmethod
     def normalize_text(value):

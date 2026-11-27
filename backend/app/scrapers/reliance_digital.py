@@ -290,6 +290,24 @@ class RelianceDigitalScraper(BaseScraper):
         storage_gb = ProductNormalizer.extract_storage(
             f"{product_name} {description}"
         )
+        
+        rating_value = self._extract_price(
+            (product.get("aggregateRating") or {}).get(
+                "ratingValue"
+            )
+        )
+
+        review_count = self._extract_price(
+            (product.get("aggregateRating") or {}).get(
+                "reviewCount"
+            )
+        )
+
+        if rating_value is not None and rating_value <= 0:
+            rating_value = None
+
+        if review_count is not None and review_count <= 0:
+            review_count = None
 
         return ScrapedProduct(
             product_name=product_name,
@@ -309,16 +327,8 @@ class RelianceDigitalScraper(BaseScraper):
             mrp=None,
             selling_price=selling_price,
             availability=self._extract_availability(offer),
-            rating=self._extract_price(
-                (product.get("aggregateRating") or {}).get(
-                    "ratingValue"
-                )
-            ),
-            review_count=self._extract_price(
-                (product.get("aggregateRating") or {}).get(
-                    "reviewCount"
-                )
-            ),
+            rating=rating_value,
+            review_count=int(review_count) if review_count is not None else None,
             scraped_at=None
         )
 

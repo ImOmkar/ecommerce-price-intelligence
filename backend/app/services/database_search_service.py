@@ -12,6 +12,7 @@ from app.models import (
     RetailerListing,
     Retailer,
     PriceRecord,
+    ScrapeRun,
     Offer,
 )
 from app.scrapers.schemas import ScrapedProduct, ScrapedOffer
@@ -227,9 +228,11 @@ class DatabaseSearchService:
         storage_gb=None,
         colour=None,
         budget=None,
-        down_payment=None,
-    ):
+        down_payment=None,):
         model = (model or "").strip()
+        retailer_refresh_status = (
+            self._get_retailer_refresh_status()
+        )
 
         if not model:
             return {
@@ -243,6 +246,7 @@ class DatabaseSearchService:
                 "results": [],
                 "retailer_errors": [],
                 "persistence": [],
+                "retailer_refresh_status": retailer_refresh_status,
             }
 
         model_keys = self._get_matching_model_keys(model)
@@ -266,6 +270,7 @@ class DatabaseSearchService:
                 "results": [],
                 "retailer_errors": [],
                 "persistence": [],
+                "retailer_refresh_status": retailer_refresh_status,
             }
 
         product_ids = [product.id for product in matching_products]
@@ -401,4 +406,47 @@ class DatabaseSearchService:
             "results": results,
             "retailer_errors": [],
             "persistence": [],
+            "retailer_refresh_status": retailer_refresh_status,
         }
+        
+        
+        
+    @staticmethod
+    def _get_retailer_refresh_status():
+        retailers = Retailer.query.filter_by(
+            is_active=True
+        ).order_by(Retailer.name.asc()).all()
+
+        refresh_status = []
+
+        for retailer in retailers:
+            latest_run = ScrapeRun.query.filter_by(
+                retailer_id=retailer.id
+            ).order_by(
+                ScrapeRun.started_at.desc(),
+                ScrapeRun.id.desc(),
+            ).first()
+
+            refresh_status.append({
+                "retailer": retailer.name,
+                "status": (
+                    latest_run.status
+                    if latest_run else "not_started"
+                ),
+                "products_found": (
+                    latest_run.products_found
+                    if latest_run else 0
+                ),
+                "started_at": (
+                    latest_run.started_at.isoformat()
+                    if latest_run and latest_run.started_at
+                    else None
+                ),
+                "completed_at": (
+                    latest_run.completed_at.isoformat()
+                    if latest_run and latest_run.completed_at
+                    else None
+                ),
+            })
+
+        return refresh_status

@@ -6,13 +6,29 @@ const api = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 60000,
+  timeout: 180000,
 })
+
+// used for refresh jobs
+// export const searchProducts = async (payload, refresh = true) => {
+//   const response = await api.post(
+//     `/api/search?refresh=${refresh}`,
+//     payload
+//   )
+//   return response.data
+// }
 
 export const searchProducts = async (payload) => {
   const response = await api.post('/api/search', payload)
   return response.data
 }
+
+// export const getSearchRefreshStatus = async (model) => {
+//   const response = await api.get('/api/search/status', {
+//     params: { model },
+//   })
+//   return response.data
+// }
 
 export const getProductDetails = async (productId) => {
   const response = await api.get(`/api/product/${productId}`)

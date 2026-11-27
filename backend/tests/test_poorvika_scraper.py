@@ -235,3 +235,83 @@ def test_scrape_product_returns_none_without_product_json_ld():
     })
 
     assert product is None
+
+
+
+
+def test_visible_out_of_stock_overrides_json_ld_in_stock():
+    scraper = create_scraper()
+
+    product_data = product_json()
+    product_data["offers"]["availability"] = (
+        "https://schema.org/InStock"
+    )
+
+    html = f"""
+    <html>
+        <head>
+            <script type="application/ld+json">
+                {json.dumps(product_data)}
+            </script>
+        </head>
+        <body>
+            <div class="delivery-option_delivery_option__2ZEca">
+                <div>Currently Out Of Stock</div>
+            </div>
+        </body>
+    </html>
+    """
+
+    product_url = "https://www.poorvika.com/test/p"
+
+    scraper.session.get.return_value = make_response(
+        html,
+        product_url,
+    )
+
+    product = scraper._scrape_product({
+        "product_name": "Vivo T5x 5G",
+        "product_url": product_url,
+    })
+
+    assert product is not None
+    assert product.availability == "out_of_stock"
+
+
+def test_visible_in_stock_overrides_json_ld_out_of_stock():
+    scraper = create_scraper()
+
+    product_data = product_json()
+    product_data["offers"]["availability"] = (
+        "https://schema.org/OutOfStock"
+    )
+
+    html = f"""
+    <html>
+        <head>
+            <script type="application/ld+json">
+                {json.dumps(product_data)}
+            </script>
+        </head>
+        <body>
+            <div class="main-detail_product_detail__zLRQf">
+                <div>Currently In Stock</div>
+            </div>
+        </body>
+    </html>
+    """
+
+    product_url = "https://www.poorvika.com/test/p"
+
+    scraper.session.get.return_value = make_response(
+        html,
+        product_url,
+    )
+
+    product = scraper._scrape_product({
+        "product_name": "Vivo T5x 5G",
+        "product_url": product_url,
+    })
+
+    assert product is not None
+    assert product.availability == "in_stock"

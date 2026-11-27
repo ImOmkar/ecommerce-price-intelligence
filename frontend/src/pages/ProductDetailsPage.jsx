@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import {
   CartesianGrid,
+  Legend,
   Line,
   LineChart,
   ResponsiveContainer,
@@ -278,7 +279,10 @@ export default function ProductDetailsPage() {
     }
   }, [productId])
 
-  const variants = product?.variants || []
+  const variants = useMemo(
+    () => product?.variants || [],
+    [product?.variants]
+  )
 
   const listings = useMemo(
     () => variants.flatMap((variant) =>
@@ -322,6 +326,7 @@ export default function ProductDetailsPage() {
           ...record,
           retailer: retailer.retailer,
           listing_id: listing.listing_id,
+          variant: listing.variant,
         }))
       )
     ).sort(
@@ -330,14 +335,74 @@ export default function ProductDetailsPage() {
     [historyData]
   )
 
-  const chartData = useMemo(
-    () => historyRecords.map((record) => ({
-      date: formatDate(record.scraped_at),
-      price: Number(record.selling_price),
-      retailer: record.retailer,
-    })).filter((record) => Number.isFinite(record.price)),
-    [historyRecords]
-  )
+  // const chartData = useMemo(
+  //   () => historyRecords.map((record) => ({
+  //     date: formatDate(record.scraped_at),
+  //     price: Number(record.selling_price),
+  //     retailer: record.retailer,
+  //   })).filter((record) => Number.isFinite(record.price)),
+  //   [historyRecords]
+  // )
+
+  const historySeries = useMemo(() => {
+    const seriesByListing = new Map()
+
+    const colors = [
+      '#2457d6',
+      '#16a34a',
+      '#ea580c',
+      '#9333ea',
+      '#0891b2',
+      '#db2777',
+    ]
+
+    historyRecords.forEach((record) => {
+      const dataKey = `listing_${record.listing_id}`
+
+      if (!seriesByListing.has(dataKey)) {
+        const storage = record.variant?.storage_gb
+          ? `${record.variant.storage_gb}GB`
+          : 'Storage unknown'
+
+        const colour = record.variant?.colour || 'Colour unknown'
+
+        seriesByListing.set(dataKey, {
+          dataKey,
+          name: `${record.retailer} · ${storage} · ${colour}`,
+        })
+      }
+    })
+
+    return Array.from(seriesByListing.values()).map((series, index) => ({
+      ...series,
+      color: colors[index % colors.length],
+    }))
+  }, [historyRecords])
+
+  const chartData = useMemo(() => {
+    const rows = new Map()
+
+    historyRecords.forEach((record) => {
+      const price = Number(record.selling_price)
+      const timestamp = record.scraped_at
+      const time = new Date(timestamp).getTime()
+
+      if (!Number.isFinite(price) || !Number.isFinite(time)) return
+
+      const dataKey = `listing_${record.listing_id}`
+
+      if (!rows.has(timestamp)) {
+        rows.set(timestamp, {
+          timestamp,
+          time,
+        })
+      }
+
+      rows.get(timestamp)[dataKey] = price
+    })
+
+    return Array.from(rows.values()).sort((a, b) => a.time - b.time)
+  }, [historyRecords])
 
   const latestPrices = listings
     .map((listing) => listing.latest_price?.selling_price)
@@ -558,48 +623,84 @@ export default function ProductDetailsPage() {
                 </p>
               </div>
 
-              <div className="h-72 w-full">
+              <div className="h-[420px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart
                     data={chartData}
-                    margin={{ top: 10, right: 12, left: 12, bottom: 45 }}
+                    margin={{ top: 10, right: 20, left: 5, bottom: 10 }}
                   >
                     <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
 
                     <XAxis
-                      dataKey="date"
-                      angle={-35}
-                      textAnchor="end"
-                      interval="preserveStartEnd"
-                      tick={{ fontSize: 10, fill: '#64748b' }}
-                      height={65}
+                      dataKey="time"
+                      type="number"
+                      scale="time"
+                      domain={['dataMin', 'dataMax']}
+                      tickCount={5}
+                      tickFormatter={(value) =>
+                        new Date(value).toLocaleDateString('en-IN', {
+                          day: '2-digit',
+                          month: 'short',
+                        })
+                      }
+                      tick={{ fontSize: 11, fill: '#64748b' }}
+                      tickLine={false}
+                      axisLine={{ stroke: '#cbd5e1' }}
+                      minTickGap={25}
                     />
 
                     <YAxis
                       tickFormatter={(value) =>
-                        `₹${Number(value).toLocaleString('en-IN')}`
+                        `₹${Math.round(Number(value) / 1000)}k`
                       }
                       tick={{ fontSize: 11, fill: '#64748b' }}
-                      width={85}
+                      tickLine={false}
+                      axisLine={false}
+                      width={55}
                       domain={['auto', 'auto']}
                     />
 
                     <Tooltip
-                      formatter={(value) => [
+                      formatter={(value, name) => [
                         formatCurrency(value),
-                        'Selling price',
+                        name,
                       ]}
-                      labelFormatter={(label) => label}
+                      labelFormatter={(value) =>
+                        formatDate(new Date(value).toISOString())
+                      }
+                      contentStyle={{
+                        borderRadius: '12px',
+                        border: '1px solid #e2e8f0',
+                        fontSize: '12px',
+                      }}
                     />
 
-                    <Line
-                      type="monotone"
-                      dataKey="price"
-                      stroke="#2457d6"
-                      strokeWidth={2.5}
-                      dot={{ r: 3, fill: '#2457d6' }}
-                      activeDot={{ r: 6 }}
+                    <Legend
+                      verticalAlign="bottom"
+                      align="center"
+                      iconType="plainline"
+                      iconSize={10}
+                      wrapperStyle={{
+                        fontSize: '11px',
+                        paddingTop: '18px',
+                        maxHeight: '100px',
+                        overflowY: 'auto',
+                      }}
                     />
+
+                    {historySeries.map((series) => (
+                      <Line
+                        key={series.dataKey}
+                        type="monotone"
+                        dataKey={series.dataKey}
+                        name={series.name}
+                        stroke={series.color}
+                        strokeWidth={1.8}
+                        dot={{ r: 2 }}
+                        activeDot={{ r: 5 }}
+                        connectNulls
+                      />
+                    ))}
                   </LineChart>
                 </ResponsiveContainer>
               </div>

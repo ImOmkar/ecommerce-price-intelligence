@@ -53,11 +53,11 @@ export default function EMIComparison({ emi }) {
                 </p>
 
                 <p className="mt-1 text-xs text-slate-600">
-                  {offer.emi_tenure_months
-                    ? `${offer.emi_tenure_months} months`
+                  {offer.tenure_months
+                    ? `${offer.tenure_months} months`
                     : 'Tenure not specified'}
-                  {offer.emi_interest_rate != null
-                    ? ` · ${offer.emi_interest_rate}% interest`
+                  {offer.interest_rate != null
+                    ? ` · ${offer.interest_rate}% interest`
                     : ''}
                 </p>
 

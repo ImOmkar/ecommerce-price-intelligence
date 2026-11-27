@@ -13,10 +13,10 @@ import ErrorState from '../components/common/ErrorState'
 import useProductSearch from '../hooks/useProductSearch'
 
 export default function DashboardPage() {
+
   const {
     results,
     query,
-    retailerErrors,
     loading,
     error,
     search,
@@ -26,7 +26,7 @@ export default function DashboardPage() {
 
   const handleSearch = async (payload) => {
     setLastSearch(payload)
-    await search(payload)
+    await search(payload) 
   }
 
   const handleRetry = () => {
@@ -90,7 +90,6 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* Results */}
         {!loading && !error && results.length > 0 && (
           <PriceComparison products={results} />
         )}
@@ -103,26 +102,6 @@ export default function DashboardPage() {
               message="Try a different model, storage option or budget."
             />
           </div>
-        )}
-
-        {/* Retailer errors */}
-        {!loading && retailerErrors.length > 0 && (
-          <section className="mt-8 rounded-2xl border border-amber-200 bg-amber-50 p-5">
-            <h3 className="text-sm font-bold text-amber-900">
-              Some retailers could not be checked
-            </h3>
-
-            <div className="mt-3 space-y-2">
-              {retailerErrors.map((item, index) => (
-                <p
-                  key={`${item.retailer}-${index}`}
-                  className="text-sm text-amber-800"
-                >
-                  <strong>{item.retailer}:</strong> {item.error}
-                </p>
-              ))}
-            </div>
-          </section>
         )}
       </PageContainer>
     </div>

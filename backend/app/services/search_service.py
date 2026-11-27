@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from decimal import Decimal, InvalidOperation
 from app.repositories.retailer_repository import RetailerRepository
@@ -122,14 +123,113 @@ class SearchService:
                 "options": estimated_options,
             },
         }
+        
+        
+    async def _scrape_one(self, scraper, model, storage_gb, colour):
+        try:
+            products = await asyncio.to_thread(
+                scraper.search,
+                model=model,
+                storage_gb=storage_gb,
+                colour=colour,
+            )
+            return list(products or []), None
+
+        except Exception as exc:
+            return [], exc
+
+    async def _scrape_all(self, jobs, model, storage_gb, colour):
+        tasks = [
+            self._scrape_one(scraper, model, storage_gb, colour)
+            for _, scraper in jobs
+        ]
+
+        return await asyncio.gather(*tasks)
 
     def search_products(self, model, storage_gb=None, colour=None, budget=None, down_payment=None):
         results = []
         errors = []
         persistence_results = []
+        retailer_status = []
 
         retailers = RetailerRepository.get_all_active()
 
+        # for retailer in retailers:
+        #     scraper_class = self.scraper_registry.get(retailer.code)
+
+        #     if scraper_class is None:
+        #         errors.append({
+        #             "retailer": retailer.name,
+        #             "error": "Scraper not configured"
+        #         })
+                
+        #         retailer_status.append({
+        #             "retailer": retailer.name,
+        #             "status": "failed",
+        #             "products_found": 0,
+        #             "message": "Scraper not configured"
+        #         })
+                
+        #         continue
+
+        #     try:
+        #         scraper = scraper_class(retailer)
+
+        #         products = scraper.search(
+        #             model=model,
+        #             storage_gb=storage_gb,
+        #             colour=colour
+        #         )
+
+        #         products = list(products or [])
+                
+        #         retailer_status.append({
+        #             "retailer": retailer.name,
+        #             "status": "success" if products else "no_products_found",
+        #             "products_found": len(products),
+        #             "message": (
+        #                 f"{len(products)} products found"
+        #                 if products
+        #                 else "Search completed, but no matching products were found"
+        #             )
+        #         })
+
+        #     except Exception:
+        #         logger.exception(
+        #             "Search failed for retailer: %s",
+        #             retailer.name
+        #         )
+
+        #         try:
+        #             ProductPersistenceService.record_failed_run(
+        #                 retailer=retailer,
+        #                 search_query=model,
+        #                 error_message="Retailer scraping failed"
+        #             )
+        #         except Exception:
+        #             logger.exception(
+        #                 "Could not record failed scrape run: %s",
+        #                 retailer.name
+        #             )
+
+        #         errors.append({
+        #             "retailer": retailer.name,
+        #             "error": "Retailer search failed"
+        #         })
+                
+        #         retailer_status.append({
+        #             "retailer": retailer.name,
+        #             "status": "failed",
+        #             "products_found": 0,
+        #             "message": "Retailer scraping failed"
+        #         })
+
+        #         continue
+        
+        
+        jobs = []
+
+        # Prepare configured scrapers.
         for retailer in retailers:
             scraper_class = self.scraper_registry.get(retailer.code)
 
@@ -138,23 +238,49 @@ class SearchService:
                     "retailer": retailer.name,
                     "error": "Scraper not configured"
                 })
+
+                retailer_status.append({
+                    "retailer": retailer.name,
+                    "status": "failed",
+                    "products_found": 0,
+                    "message": "Scraper not configured"
+                })
                 continue
 
             try:
-                scraper = scraper_class(retailer)
-
-                products = scraper.search(
-                    model=model,
-                    storage_gb=storage_gb,
-                    colour=colour
-                )
-
-                products = list(products or [])
-
+                jobs.append((retailer, scraper_class(retailer)))
             except Exception:
                 logger.exception(
-                    "Search failed for retailer: %s",
+                    "Could not initialize scraper: %s",
                     retailer.name
+                )
+
+                errors.append({
+                    "retailer": retailer.name,
+                    "error": "Scraper initialization failed"
+                })
+
+                retailer_status.append({
+                    "retailer": retailer.name,
+                    "status": "failed",
+                    "products_found": 0,
+                    "message": "Scraper initialization failed"
+                })
+
+        # Execute all retailer scrapers concurrently.
+        scrape_outputs = asyncio.run(
+            self._scrape_all(jobs, model, storage_gb, colour)
+        )
+
+        # Process results and persist them on the main thread.
+        for (retailer, scraper), (products, scrape_error) in zip(
+            jobs, scrape_outputs
+        ):
+            if scrape_error is not None:
+                logger.error(
+                    "Search failed for retailer %s: %s",
+                    retailer.name,
+                    scrape_error
                 )
 
                 try:
@@ -173,9 +299,29 @@ class SearchService:
                     "retailer": retailer.name,
                     "error": "Retailer search failed"
                 })
+
+                retailer_status.append({
+                    "retailer": retailer.name,
+                    "status": "failed",
+                    "products_found": 0,
+                    "message": "Retailer scraping failed"
+                })
                 continue
 
+            retailer_status.append({
+                "retailer": retailer.name,
+                "status": "success" if products else "no_products_found",
+                "products_found": len(products),
+                "message": (
+                    f"{len(products)} products found"
+                    if products
+                    else "Search completed, but no matching products were found"
+                )
+            })
+
             # Add actual and estimated EMI comparison to each result.
+            
+            
             for product in products:
                 try:
                     product.emi_comparison = (
@@ -284,5 +430,6 @@ class SearchService:
             "total_results": len(results),
             "results": results,
             "retailer_errors": errors,
-            "persistence": persistence_results
+            "persistence": persistence_results,
+            "retailer_status": retailer_status,
         }

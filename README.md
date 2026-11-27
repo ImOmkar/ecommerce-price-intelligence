@@ -1,73 +1,41 @@
-# E-Commerce Price Intelligence
+﻿# E-Commerce Price Intelligence
 
-A full-stack smartphone price comparison platform built with Flask, Python, React, and PostgreSQL. It collects smartphone product and pricing information from multiple Indian retailers, normalizes product variants, stores price history, and compares available deals.
+A full-stack smartphone price comparison platform built with Python, Flask, React, and PostgreSQL. It collects product listings from multiple Indian retailers, matches equivalent smartphone variants, and presents prices in a consolidated comparison.
 
 ## Features
 
 - Search smartphones by model, storage, colour, and budget.
-- Compare product listings across multiple retailers.
-- Normalize product names and match equivalent product variants.
-- Track selling price, MRP, discount, availability, and source information.
-- Store historical price records with scrape timestamps.
-- View product details, retailer offers, and price history through API endpoints.
-- Compare estimated EMI options using configurable interest rates and tenures.
-- Support optional down payment when calculating estimated EMI.
-- Run scraping manually or through an optional scheduled background process.
-- Handle partial retailer failures without requiring every retailer to succeed.
+- Fetch live product listings from multiple retailer websites.
+- Compare prices across different retailers.
+- Normalize product names and identify matching variants.
+- Display selling price, MRP, discounts, and product availability when available.
+- Store product listings and price records for historical tracking.
+- View product details, retailer offers, and price history.
+- Calculate estimated EMI using configurable interest rates and repayment tenures.
+- Support optional down payment in EMI calculations.
+- Run optional manual or scheduled background scraping.
+- Handle individual retailer failures without blocking successful results from other sources.
 
 ## Technology Stack
 
-### Backend
+**Backend**
 - Python
 - Flask
 - Flask-SQLAlchemy
-- Flask-Migrate / Alembic
+- Flask-Migrate
 - PostgreSQL
-- BeautifulSoup
 - Requests
+- BeautifulSoup
 - APScheduler
 - Pytest
 
-### Frontend
+**Frontend**
 - React
 - Vite
 - Tailwind CSS
 - Axios
 - Recharts
 - Lucide React
-
-## Project Structure
-
-```text
-ecommerce-price-intelligence/
-│
-├── backend/
-│   ├── app/
-│   │   ├── models/
-│   │   ├── repositories/
-│   │   ├── routes/
-│   │   ├── scrapers/
-│   │   ├── services/
-│   │   ├── jobs/
-│   │   ├── utils/
-│   │   └── ...
-│   ├── migrations/
-│   ├── tests/
-│   ├── .env.example
-│   ├── requirements.txt
-│   ├── run.py
-│   ├── run_refresh.py
-│   ├── run_scheduler.py
-│   └── seed.py
-│
-├── frontend/
-│   ├── src/
-│   ├── public/
-│   ├── package.json
-│   └── vite.config.js
-│
-└── README.md
-```
 
 ## Retailer Integrations
 
@@ -78,15 +46,49 @@ The current scraper registry includes:
 | Vijay Sales | Implemented |
 | Reliance Digital | Implemented |
 | Poorvika | Implemented |
-| Croma | Not currently configured |
+| SS Mobile | Implemented |
 
-Scrapers use retailer product pages and available structured page data. Product availability and coverage may vary depending on retailer website changes and access restrictions.
+Product availability and search coverage depend on the data exposed by each retailer website. A retailer may occasionally return no results or fail to respond.
 
-The application does not attempt to bypass CAPTCHA, authentication, or retailer access controls.
+The application does not attempt to bypass CAPTCHA, authentication, or other retailer access controls.
+
+## Project Structure
+
+```text
+ecommerce-price-intelligence/
+|
+|-- backend/
+|   |-- app/
+|   |   |-- jobs/
+|   |   |-- models/
+|   |   |-- repositories/
+|   |   |-- routes/
+|   |   |-- scrapers/
+|   |   |-- services/
+|   |   |-- utils/
+|   |   |-- __init__.py
+|   |   |-- config.py
+|   |
+|   |-- migrations/
+|   |-- tests/
+|   |-- .env.example
+|   |-- requirements.txt
+|   |-- run.py
+|   |-- run_refresh.py
+|   |-- run_scheduler.py
+|
+|-- frontend/
+|   |-- public/
+|   |-- src/
+|   |-- package.json
+|   |-- vite.config.js
+|
+|-- README.md
+```
 
 ## Prerequisites
 
-- Python
+- Python 3.10 or later
 - Node.js and npm
 - PostgreSQL
 - Git
@@ -106,7 +108,7 @@ python -m venv venv
 .\venv\Scripts\Activate.ps1
 ```
 
-Install dependencies:
+Install the dependencies:
 
 ```powershell
 pip install -r requirements.txt
@@ -114,18 +116,17 @@ pip install -r requirements.txt
 
 ### Environment Configuration
 
-Create your local environment file:
+Create a local environment file:
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Update `backend/.env` with your local PostgreSQL credentials and configuration.
+Configure the database credentials and application settings in `backend/.env`.
 
 Example:
 
 ```env
-FLASK_ENV=development
 SECRET_KEY=replace-with-a-secure-secret
 
 DATABASE_URL=postgresql+psycopg://postgres:password@localhost:5432/ecommerce_price_intelligence
@@ -141,25 +142,17 @@ SCRAPE_REFRESH_INTERVAL_HOURS=6
 SCRAPE_SEARCH_QUERIES=OPPO Reno16c,Vivo T5x,Samsung Galaxy S series
 ```
 
-Create the PostgreSQL database before running migrations.
+Create the PostgreSQL database before starting the application.
 
-### Database Migration
+### Database Migrations
 
-From the `backend` directory, with the virtual environment activated:
+From the backend directory:
 
 ```powershell
 flask --app run db upgrade
 ```
 
-This applies the existing Alembic database migrations.
-
-### Seed Retailers
-
-```powershell
-python seed.py
-```
-
-This inserts the configured retailer records if they do not already exist.
+This applies the existing database migrations.
 
 ### Start the Backend
 
@@ -167,15 +160,21 @@ This inserts the configured retailer records if they do not already exist.
 python run.py
 ```
 
-The Flask API starts at:
+The backend runs at:
 
 ```text
 http://127.0.0.1:5000
 ```
 
+Health check:
+
+```text
+http://127.0.0.1:5000/health
+```
+
 ## Frontend Setup
 
-Open a separate terminal:
+Open another terminal from the project root:
 
 ```powershell
 cd frontend
@@ -187,19 +186,19 @@ Install dependencies:
 npm install
 ```
 
-Start the Vite development server:
+Start the development server:
 
 ```powershell
 npm run dev
 ```
 
-Frontend:
+The frontend is available at:
 
 ```text
 http://localhost:5173
 ```
 
-The Vite development server proxies `/api` and `/health` requests to the Flask backend at `http://127.0.0.1:5000`.
+The Vite development server proxies `/api` and `/health` requests to the Flask backend.
 
 ### Production Build
 
@@ -207,11 +206,25 @@ The Vite development server proxies `/api` and `/health` requests to the Flask b
 npm run build
 ```
 
-The generated production files are placed in the `frontend/dist` directory.
+The generated production files are placed in `frontend/dist`.
+
+## Search Workflow
+
+1. The user enters a smartphone model and optional filters.
+2. The backend validates the search request.
+3. Registered retailer scrapers fetch matching product listings concurrently.
+4. Product information is normalized to identify equivalent models and variants.
+5. Results from successful retailers are consolidated.
+6. Collected product and price information is persisted for future reference.
+7. Estimated EMI options are calculated using the configured assumptions.
+
+Individual retailer failures are handled separately, allowing successful retailer results to be returned even when another source is unavailable.
 
 ## Background Scraping
 
-Search requests retrieve persisted database records. Scraping is performed separately so retailer network requests do not block normal product searches.
+Live retailer searches are performed when a user submits a search request.
+
+In addition, the application supports optional background refreshes using configured search queries.
 
 ### Manual Refresh
 
@@ -221,9 +234,7 @@ From the backend directory:
 python run_refresh.py
 ```
 
-This runs the configured search queries against the registered retailer scrapers and persists the collected data.
-
-The script prints a refresh summary after completion.
+This executes the configured searches and persists the collected results.
 
 ### Scheduled Refresh
 
@@ -235,47 +246,51 @@ To enable it, update the backend `.env`:
 SCHEDULER_ENABLED=true
 ```
 
-Start the scheduler in a separate backend terminal:
+Start the scheduler:
 
 ```powershell
 python run_scheduler.py
 ```
 
-The default refresh interval is six hours. Search queries, timezone, and refresh interval can be configured through environment variables.
+The default refresh interval is six hours. The interval, timezone, and search queries can be configured through environment variables.
 
 ## EMI Calculation
 
-The application distinguishes between:
+The application provides estimated EMI calculations based on:
 
-- **Actual retailer EMI offers:** Calculations based on extracted retailer EMI offer details, when available.
-- **Estimated EMI:** Calculations using the configured annual interest rate and tenure assumptions.
+- Product selling price
+- Optional down payment
+- Configured annual interest rate
+- Selected repayment tenure
 
-Estimated EMI supports an optional down payment. The financed principal is calculated as:
+The financed principal is calculated as:
 
 ```text
 Financed Principal = Selling Price - Down Payment
 ```
 
-Default assumptions:
+Default configuration:
 
 ```env
 EMI_DEFAULT_ANNUAL_INTEREST_RATE=15
 EMI_DEFAULT_TENURES=3,6,9,12,18,24
 ```
 
-Estimated EMI values are indicative and should not be interpreted as confirmed bank or card offers.
+These calculations are estimates and should not be interpreted as confirmed bank or credit-card offers.
 
 ## API Endpoints
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/health` | Backend health check |
-| POST | `/api/search` | Search and compare persisted product listings |
-| GET | `/api/product/<product_id>` | Retrieve product details |
-| GET | `/api/offers/<product_id>` | Retrieve product offers |
-| GET | `/api/price-history/<product_id>` | Retrieve historical prices |
+| GET | `/health` | Backend and database health check |
+| POST | `/api/search` | Search and compare retailer listings |
+| GET | `/api/product/<product_id>` | Retrieve product details and listings |
+| GET | `/api/offers/<product_id>` | Retrieve available product offers |
+| GET | `/api/price-history/<product_id>` | Retrieve historical price records |
 
 ### Search Request Example
+
+`POST /api/search`
 
 ```json
 {
@@ -287,32 +302,32 @@ Estimated EMI values are indicative and should not be interpreted as confirmed b
 }
 ```
 
-Optional filters can be omitted when not required.
+The model is required. Storage, colour, budget, and down payment are optional filters or calculation inputs.
 
 ## Testing
 
-Run backend tests from the `backend` directory:
+Run backend tests from the backend directory:
 
 ```powershell
 pytest -q
 ```
 
-Frontend production build:
+Build the frontend from the frontend directory:
 
 ```powershell
 npm run build
 ```
 
-## Current Implementation Notes
+## Implementation Notes
 
-- Product searches use persisted database records rather than triggering live retailer scraping on every request.
-- Price records are stored over successive refreshes to support historical price tracking.
-- Product matching is based on normalized product and variant information; retailer listings remain separate.
-- Retailer availability and scraped coverage depend on the data exposed by each retailer.
-- Bank/card discounts, exchange promotions, and product-specific EMI offers are not currently extracted by the active scraper adapters. The offer model and persistence layer provide the underlying structure for future integration.
-- Estimated EMI is separate from actual retailer EMI offers.
-- A retailer may return no matching product for a particular search. Partial results are still useful when another retailer succeeds.
+- Live searches use the registered retailer scrapers rather than relying exclusively on previously stored product records.
+- Product and price information is persisted to support product details and historical price tracking.
+- Product matching uses normalized product and variant information.
+- Retailer coverage and availability depend on the data accessible from each website.
+- Actual bank/card discounts, exchange promotions, and product-specific EMI offers depend on information exposed by the retailer integrations.
+- Estimated EMI is separate from confirmed retailer financing offers.
+- Partial results are returned when at least one retailer successfully provides matching products.
 
 ## Responsible Scraping
 
-The application uses publicly accessible retailer pages and structured page data where available. Scraping should be performed responsibly, with appropriate request timeouts and rate limits, while respecting retailer terms, robots policies, and access restrictions.
+The application uses publicly accessible retailer pages and structured page data where available. Requests should use appropriate timeouts and reasonable request rates while respecting retailer terms, robots policies, and access restrictions.
